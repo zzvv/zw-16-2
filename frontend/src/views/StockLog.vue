@@ -39,7 +39,7 @@
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="resetCursorAndLoad" :icon="Search">查询</el-button>
+        <el-button type="primary" @click="resetAndLoad" :icon="Search">查询</el-button>
         <el-button @click="resetFilter" :icon="RefreshLeft">重置</el-button>
       </el-form-item>
     </el-form>
@@ -82,8 +82,8 @@
 
     <div class="pagination-bar">
       <el-button :disabled="!hasPrev" @click="prevPage" :icon="ArrowLeft">上一页</el-button>
-      <span class="page-info">按时间倒序 · 游标分页</span>
-      <el-button :disabled="!pageData.has_more" @click="nextPage">
+      <span class="page-info">按时间倒序 · 复合游标分页</span>
+      <el-button :disabled="!hasNext" @click="nextPage">
         下一页<el-icon class="el-icon--right"><ArrowRight /></el-icon>
       </el-button>
     </div>
@@ -91,7 +91,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { Search, RefreshLeft, ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
 import request from '../api/request.js'
 
@@ -101,10 +101,17 @@ const skuList = ref([])
 const areaList = ref([])
 const userList = ref([])
 const timeRange = ref(null)
-const cursor = ref(null)
-const cursorStack = ref([])
-const hasPrev = ref(false)
-const pageData = ref({ has_more: false, next_cursor: null })
+
+const pageInfo = ref({
+  has_more: false,
+  next_cursor_id: null,
+  next_cursor_time: null,
+})
+
+const prevCursors = ref([])
+
+const hasPrev = computed(() => prevCursors.value.length > 0)
+const hasNext = computed(() => pageInfo.value.has_more)
 
 const filter = ref({
   sku_id: '',
@@ -145,9 +152,8 @@ function rowClassName({ row }) {
   return ''
 }
 
-function buildParams(c) {
+function buildBaseParams() {
   const p = { limit: 20 }
-  if (c !== null && c !== undefined) p.cursor = c
   if (filter.value.sku_id) p.sku_id = filter.value.sku_id
   if (filter.value.location_id) p.location_id = filter.value.location_id
   if (filter.value.batch_no) p.batch_no = filter.value.batch_no
@@ -161,41 +167,51 @@ function buildParams(c) {
   return p
 }
 
-async function load(c) {
+async function fetchPage(cursorId, cursorTime, direction) {
   loading.value = true
   try {
-    const res = await request.get('/inventory/logs', { params: buildParams(c) })
+    const params = buildBaseParams()
+    if (cursorId != null && cursorTime != null) {
+      params.cursor_id = cursorId
+      params.cursor_time = cursorTime
+      params.scan_dir = direction
+    }
+    const res = await request.get('/inventory/logs', { params })
     logs.value = res.items
-    pageData.value = { has_more: res.has_more, next_cursor: res.next_cursor }
-    hasPrev.value = cursorStack.value.length > 0
+    pageInfo.value = {
+      has_more: res.has_more,
+      next_cursor_id: res.next_cursor_id,
+      next_cursor_time: res.next_cursor_time,
+    }
   } finally {
     loading.value = false
   }
 }
 
-function resetCursorAndLoad() {
-  cursor.value = null
-  cursorStack.value = []
-  load(null)
+function resetAndLoad() {
+  prevCursors.value = []
+  fetchPage(null, null, 'older')
 }
 
-function nextPage() {
-  if (!pageData.value.has_more) return
-  cursorStack.value.push(cursor.value)
-  cursor.value = pageData.value.next_cursor
-  load(cursor.value)
+async function nextPage() {
+  if (!hasNext.value) return
+  const firstItem = logs.value[0]
+  if (firstItem) {
+    prevCursors.value.push({ id: firstItem.id, time: firstItem.created_at })
+  }
+  await fetchPage(pageInfo.value.next_cursor_id, pageInfo.value.next_cursor_time, 'older')
 }
 
-function prevPage() {
-  if (cursorStack.value.length === 0) return
-  cursor.value = cursorStack.value.pop()
-  load(cursor.value)
+async function prevPage() {
+  if (!hasPrev.value) return
+  const cursor = prevCursors.value.pop()
+  await fetchPage(cursor.id, cursor.time, 'newer')
 }
 
 function resetFilter() {
   filter.value = { sku_id: '', location_id: '', batch_no: '', biz_type: '', operator_id: '', biz_no: '' }
   timeRange.value = null
-  resetCursorAndLoad()
+  resetAndLoad()
 }
 
 onMounted(async () => {
@@ -207,7 +223,7 @@ onMounted(async () => {
   skuList.value = skus
   areaList.value = areas
   userList.value = operators
-  load(null)
+  resetAndLoad()
 })
 </script>
 

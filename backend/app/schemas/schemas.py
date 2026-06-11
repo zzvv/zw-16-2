@@ -327,7 +327,8 @@ class StockLogOut(BaseModel):
 
 class StockLogPage(BaseModel):
     items: List[StockLogOut]
-    next_cursor: Optional[int] = None
+    next_cursor_id: Optional[int] = None
+    next_cursor_time: Optional[datetime] = None
     has_more: bool = False
 
 class DashboardStats(BaseModel):

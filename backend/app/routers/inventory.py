@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import and_, or_
 from typing import List, Optional
 from datetime import datetime, timedelta
 from app.core.database import get_db
@@ -86,7 +87,9 @@ def move_inventory(data: InventoryMove, db: Session = Depends(get_db), current_u
 
 @router.get("/logs", response_model=StockLogPage)
 def get_logs(
-    cursor: Optional[int] = Query(None, description="上一页最后一条记录的id，首次不传"),
+    cursor_id: Optional[int] = Query(None, description="锚点记录的id，首次不传"),
+    cursor_time: Optional[datetime] = Query(None, description="锚点记录的时间，与cursor_id配套使用"),
+    scan_dir: str = Query("older", pattern="^(older|newer)$", description="翻页方向：older往更早翻，newer往更新翻"),
     limit: int = Query(20, ge=1, le=100),
     sku_id: Optional[int] = None,
     location_id: Optional[int] = None,
@@ -105,8 +108,21 @@ def get_logs(
         joinedload(StockLog.operator),
     )
 
-    if cursor is not None:
-        q = q.filter(StockLog.id < cursor)
+    if cursor_id is not None and cursor_time is not None:
+        if scan_dir == "older":
+            q = q.filter(
+                or_(
+                    StockLog.created_at < cursor_time,
+                    and_(StockLog.created_at == cursor_time, StockLog.id < cursor_id),
+                )
+            )
+        else:
+            q = q.filter(
+                or_(
+                    StockLog.created_at > cursor_time,
+                    and_(StockLog.created_at == cursor_time, StockLog.id > cursor_id),
+                )
+            )
 
     if sku_id is not None:
         q = q.filter(StockLog.sku_id == sku_id)
@@ -125,12 +141,26 @@ def get_logs(
     if end_time:
         q = q.filter(StockLog.created_at <= end_time)
 
-    rows = q.order_by(StockLog.id.desc()).limit(limit + 1).all()
-    has_more = len(rows) > limit
-    items = rows[:limit]
-    next_cursor = items[-1].id if has_more and items else None
+    if scan_dir == "older":
+        rows = q.order_by(StockLog.created_at.desc(), StockLog.id.desc()).limit(limit + 1).all()
+        has_more = len(rows) > limit
+        items = rows[:limit]
+        next_cursor_id = items[-1].id if has_more and items else None
+        next_cursor_time = items[-1].created_at if has_more and items else None
+    else:
+        rows = q.order_by(StockLog.created_at.asc(), StockLog.id.asc()).limit(limit + 1).all()
+        has_more = len(rows) > limit
+        raw_items = rows[:limit]
+        items = list(reversed(raw_items))
+        next_cursor_id = items[0].id if has_more and items else None
+        next_cursor_time = items[0].created_at if has_more and items else None
 
-    return StockLogPage(items=items, next_cursor=next_cursor, has_more=has_more)
+    return StockLogPage(
+        items=items,
+        next_cursor_id=next_cursor_id,
+        next_cursor_time=next_cursor_time,
+        has_more=has_more,
+    )
 
 @router.get("/log-operators")
 def log_operators(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
