@@ -306,6 +306,30 @@ class CheckSubmit(BaseModel):
     remark: Optional[str] = None
 
 # Dashboard
+class StockLogOut(BaseModel):
+    id: int
+    sku_id: int
+    location_id: int
+    batch_no: Optional[str] = None
+    change_qty: int
+    before_qty: int
+    after_qty: int
+    biz_type: Optional[str] = None
+    biz_no: Optional[str] = None
+    operator_id: Optional[int] = None
+    created_at: datetime
+    sku: Optional[SKUOut] = None
+    location: Optional[WarehouseAreaOut] = None
+    operator: Optional[UserOut] = None
+
+    class Config:
+        from_attributes = True
+
+class StockLogPage(BaseModel):
+    items: List[StockLogOut]
+    next_cursor: Optional[int] = None
+    has_more: bool = False
+
 class DashboardStats(BaseModel):
     total_sku: int
     total_inventory: int

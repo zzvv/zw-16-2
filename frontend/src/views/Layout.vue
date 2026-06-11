@@ -10,6 +10,7 @@
         <el-menu-item index="/warehouse"><el-icon><MapLocation /></el-icon><span>库区管理</span></el-menu-item>
         <el-menu-item index="/skus"><el-icon><Goods /></el-icon><span>SKU管理</span></el-menu-item>
         <el-menu-item index="/inventory"><el-icon><DataLine /></el-icon><span>库存查询</span></el-menu-item>
+        <el-menu-item index="/stock-log"><el-icon><List /></el-icon><span>库存流水</span></el-menu-item>
         <el-menu-item index="/inbound"><el-icon><Bottom /></el-icon><span>入库管理</span></el-menu-item>
         <el-menu-item index="/outbound"><el-icon><Top /></el-icon><span>出库管理</span></el-menu-item>
         <el-menu-item index="/picking"><el-icon><ShoppingCart /></el-icon><span>波次拣货</span></el-menu-item>
@@ -44,6 +45,7 @@ const pageTitle = computed(() => {
     '/warehouse': '库区管理',
     '/skus': 'SKU管理',
     '/inventory': '库存查询',
+    '/stock-log': '库存流水',
     '/inbound': '入库管理',
     '/outbound': '出库管理',
     '/picking': '波次拣货',

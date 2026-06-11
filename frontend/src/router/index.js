@@ -12,6 +12,7 @@ const routes = [
       { path: 'warehouse', component: () => import('../views/Warehouse.vue') },
       { path: 'skus', component: () => import('../views/SKUs.vue') },
       { path: 'inventory', component: () => import('../views/Inventory.vue') },
+      { path: 'stock-log', component: () => import('../views/StockLog.vue') },
       { path: 'inbound', component: () => import('../views/Inbound.vue') },
       { path: 'outbound', component: () => import('../views/Outbound.vue') },
       { path: 'picking', component: () => import('../views/Picking.vue') },
